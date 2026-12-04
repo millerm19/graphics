@@ -26,8 +26,26 @@ class camera {
         float defocus_angle = 0;
         float focus_dist = 10;
 
+        bool parallel = true;
+        bool use_sky_gradient = true;
+        color background = color(0, 0, 0);
+
         const pixel_buffer& render(const hittable& world) {
             initialize();
+
+            if (!parallel) {
+                for (int j = 0; j < image_height; j++) {
+                    for (int i = 0; i < image_width; i++) {
+                        color pixel_color(0, 0, 0);
+                        for (int sample = 0; sample < samples_per_pixel; sample++) {
+                            ray r = get_ray(i, j);
+                            pixel_color += ray_color(r, max_depth, world);
+                        }
+                        buffer.set_pixel(i, j, pixel_samples_scale * pixel_color);
+                    }
+                }
+                return buffer;
+            }
 
             unsigned int num_threads = std::thread::hardware_concurrency();
             if (num_threads == 0) num_threads = 4;
@@ -113,8 +131,9 @@ class camera {
 
             auto ray_origin = (defocus_angle <= 0) ? center : defocus_disk_sample();
             auto ray_direction = pixel_sample - ray_origin;
+            auto ray_time = random_float();
 
-            return ray(ray_origin, ray_direction);
+            return ray(ray_origin, ray_direction, ray_time);
         }
 
         vec3 sample_square() const {
@@ -144,6 +163,10 @@ class camera {
 
                 color color_from_scatter = attenuation * ray_color(scattered, depth - 1, world);
                 return color_from_emission + color_from_scatter;
+            }
+
+            if (!use_sky_gradient) {
+                return background;
             }
 
             vec3 unit_direction = unit_vector(r.direction());

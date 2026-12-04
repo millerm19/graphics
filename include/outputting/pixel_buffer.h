@@ -1,6 +1,7 @@
 #ifndef PIXEL_BUFFER_H
 #define PIXEL_BUFFER_H
 
+#include <algorithm>
 #include <vector>
 #include "helper/color.h"
 
@@ -9,16 +10,21 @@
 class pixel_buffer {
 public:
     pixel_buffer() : image_width(0), image_height(0) {}
-    
-    pixel_buffer(int width, int height) : image_width(width), image_height(height),
+
+    pixel_buffer(int width, int height)
+        : image_width(width), image_height(height),
           pixels(width * height * 3, 0) {}
 
     void set_pixel(int x, int y, const color& pixel_color) {
         int index = (y * image_width + x) * 3;
 
-        pixels[index + 0] = static_cast<unsigned char>(255.999 * linear_to_gamma(pixel_color.x()));
-        pixels[index + 1] = static_cast<unsigned char>(255.999 * linear_to_gamma(pixel_color.y()));
-        pixels[index + 2] = static_cast<unsigned char>(255.999 * linear_to_gamma(pixel_color.z()));
+        double r = std::clamp<double>(linear_to_gamma(pixel_color.x()), 0.0, 0.999);
+        double g = std::clamp<double>(linear_to_gamma(pixel_color.y()), 0.0, 0.999);
+        double b = std::clamp<double>(linear_to_gamma(pixel_color.z()), 0.0, 0.999);
+
+        pixels[index + 0] = static_cast<unsigned char>(256.0 * r);
+        pixels[index + 1] = static_cast<unsigned char>(256.0 * g);
+        pixels[index + 2] = static_cast<unsigned char>(256.0 * b);
     }
 
     int width() const { return image_width; }
@@ -32,7 +38,7 @@ public:
         return image_width * 3;
     }
 
-    void save_to_image(const char* file) {
+    void save_to_image(const char* file) const {
         stbi_write_png(
             file,
             width(),

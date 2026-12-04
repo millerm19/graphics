@@ -20,7 +20,7 @@ class interval {
         }
 
         bool contains(float x) const {
-            return min <= x && x >= max;
+            return min <= x && x <= max;
         }
 
         bool surrounds(float x) const {
@@ -43,5 +43,13 @@ class interval {
 
 inline const interval interval::empty = interval(+infinity, -infinity);
 inline const interval interval::universe = interval(-infinity, +infinity);
+
+inline interval operator+(const interval& ival, float displacement) {
+    return interval(ival.min + displacement, ival.max + displacement);
+}
+
+inline interval operator+(float displacement, const interval& ival) {
+    return ival + displacement;
+}
 
 #endif

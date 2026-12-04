@@ -1,0 +1,76 @@
+Camera: 
+    include/core/camera.h: 21-24, 95-120
+
+Anti-aliasing: 
+    include/core/camera.h: 18, 36-65, 139-141
+
+Ray/sphere intersections: 
+    include/objects/sphere.h: 19-49
+
+Ray/triangle intersections: 
+    include/objects/triangle.h: 31-69
+
+The ability to load textures: 
+    include/helper/texture.h: 29-68 
+    src/main.cpp: 3-4
+
+Textured spheres and triangles: 
+    include/objects/hittable.h: 16-17 
+    include/objects/sphere.h: 44, 57-63 
+    include/objects/triangle.h: 59-65 
+    include/materials/material.h: 20-34
+
+Load and render triangle meshes: 
+    include/helper/obj_loader.h: 23-114
+
+BVH: include/helper/aabb.h: 9-83 
+    include/objects/bvh.h: 10-79 
+    include/objects/hittable.h: 30 
+    include/objects/hittable_list.h: 22-25, 42 
+    include/objects/sphere.h: 50 
+    include/objects/triangle.h: 71
+
+Specular, diffuse, and dielectric materials: 
+    include/materials/material.h: 20-89 
+    include/core/vec3.h: 134-144
+
+Emissive materials: 
+    include/materials/material.h: 13-15 
+    91-102 include/core/camera.h: 156-163
+
+
+ELECTIVE FEATURES
+BRDF materials: 
+    include/materials/material.h: 118-174
+
+Quadrics: 
+    include/objects/quadric.h: 6-115
+
+Volume rendering: 
+    include/objects/constant_medium.h: 8-55 
+    include/materials/material.h: 104-116
+
+Motion blur: 
+    include/core/ray.h: 9-16 
+    include/objects/sphere.h: 13-20 
+    include/core/camera.h: 131-136
+
+Defocus blur: 
+    include/core/camera.h: 26-27, 121-123, 143-146 
+    include/core/vec3.h: 146-152
+
+Object instancing: 
+    include/objects/instance.h: 6-108 
+    include/helper/interval.h: 47-53 
+    include/helper/aabb.h: 85-91
+
+Perlin noise: 
+    include/helper/perlin.h: 7-102
+    include/helper/texture.h: 70-81
+
+Parallelization: 
+    include/core/camera.h: 47-76
+
+Normal interpolation: 
+    include/objects/triangle.h: 54-57 
+    include/helper/obj_loader.h: 52-56, 86-111

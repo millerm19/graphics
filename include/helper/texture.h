@@ -3,6 +3,7 @@
 
 #include "core/rtweekend.h"
 #include "helper/color.h"
+#include "helper/perlin.h"
 #include "third_party/stb_image.h"
 #include <iostream>
 
@@ -66,6 +67,19 @@ class image_texture : public texture {
         unsigned char* data = nullptr;
         int width = 0, height = 0;
         int bytes_per_pixel = 0;
+};
+
+class noise_texture : public texture {
+    public:
+        noise_texture(float scale) : scale(scale) {}
+
+        color value(float u, float v, const point3& p) const override {
+            return color(0.5f, 0.5f, 0.5f) * (1.0f + std::sin(scale * p.z() + 10.0f * noise.turb(p, 7)));
+        }
+
+    private:
+        perlin noise;
+        float scale;
 };
 
 #endif
