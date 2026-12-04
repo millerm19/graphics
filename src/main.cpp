@@ -261,10 +261,64 @@ void build_smooth_scene(hittable_list& world, camera& cam) {
     cam.vup = vec3(0, 1, 0);
 }
 
+void build_brdf_dark_scene(hittable_list& world, camera& cam) {
+    auto mat_floor = make_shared<cook_torrance>(color(0.18f, 0.18f, 0.22f), 0.25f, 0.2f);
+    auto mat_warm  = make_shared<diffuse_light>(color(6.5f, 3.8f, 1.5f));
+    auto mat_cool  = make_shared<diffuse_light>(color(1.5f, 4.5f, 7.0f));
+    auto mat_top   = make_shared<diffuse_light>(color(4.0f, 4.0f, 4.2f));
+
+    auto mat_gold  = make_shared<cook_torrance>(color(0.95f, 0.75f, 0.30f), 0.15f, 0.95f);
+    auto mat_ruby  = make_shared<cook_torrance>(color(0.85f, 0.12f, 0.18f), 0.20f, 0.35f);
+    auto mat_steel = make_shared<cook_torrance>(color(0.80f, 0.82f, 0.88f), 0.35f, 0.90f);
+    auto mat_glass = make_shared<dielectric>(1.5f);
+
+    world.add(make_shared<quad>(point3(-12, 0, -12), vec3(24, 0, 0), vec3(0, 0, 24), mat_floor));
+
+    // Colored lights in the dark
+    world.add(make_shared<sphere>(point3(-3.2f, 2.0f, -0.8f), 0.55f, mat_warm));
+    world.add(make_shared<sphere>(point3( 3.2f, 2.0f, -0.8f), 0.55f, mat_cool));
+    world.add(make_shared<quad>(point3(-1.5f, 4.2f, -3.5f), vec3(3.0f, 0, 0), vec3(0, 0, 1.2f), mat_top));
+
+    // Hero BRDF objects
+    world.add(make_shared<sphere>(point3(0.0f, 0.75f, -2.0f), 0.75f, mat_gold));
+    world.add(make_shared<sphere>(point3(-1.6f, 0.55f, -1.6f), 0.55f, mat_glass));
+    world.add(quadric::cylinder_y(point3(1.6f, 0.75f, -1.8f), 0.45f, 1.5f, mat_ruby));
+    world.add(quadric::cone_y(point3(-0.8f, 1.5f, -3.2f), 0.42f, 1.5f, mat_steel));
+
+    configure_1080p(cam, 64, 16);
+    cam.use_sky_gradient = false;
+    cam.background = color(0.01f, 0.01f, 0.015f);
+    cam.vfov = 45;
+    cam.lookfrom = point3(0.0f, 1.8f, 3.6f);
+    cam.lookat = point3(0.0f, 0.75f, -2.0f);
+    cam.vup = vec3(0, 1, 0);
+}
+
+void build_sofa_dark_scene(hittable_list& world, camera& cam) {
+    auto mat_floor = make_shared<cook_torrance>(color(0.22f, 0.20f, 0.18f), 0.30f, 0.15f);
+    auto mat_sofa  = make_shared<cook_torrance>(color(0.65f, 0.18f, 0.18f), 0.45f, 0.05f);
+    auto mat_lamp  = make_shared<diffuse_light>(color(7.0f, 5.0f, 2.8f));
+    auto mat_rim   = make_shared<diffuse_light>(color(2.0f, 3.5f, 6.0f));
+
+    world.add(make_shared<quad>(point3(-10, 0, -10), vec3(20, 0, 0), vec3(0, 0, 20), mat_floor));
+    world.add(make_shared<sphere>(point3(-2.2f, 2.0f, 1.5f), 0.45f, mat_lamp));
+    world.add(make_shared<sphere>(point3( 2.5f, 2.4f, -2.2f), 0.55f, mat_rim));
+
+    load_obj("assets/models/sofa.obj", world, mat_sofa, point3(0.0f, 0.0f, 0.0f), 1.0);
+
+    configure_1080p(cam, 48, 12);
+    cam.use_sky_gradient = false;
+    cam.background = color(0.01f, 0.01f, 0.015f);
+    cam.vfov = 42;
+    cam.lookfrom = point3(2.2f, 1.3f, 2.8f);
+    cam.lookat = point3(0.0f, 0.45f, 0.0f);
+    cam.vup = vec3(0, 1, 0);
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         std::cout << "Usage: render.exe <scene> <output.png> [benchmark]\n"
-                  << "Scenes: quads, quadrics, materials, brdf, volumes, camera_wide, camera_dof, motion, perlin, mesh, smooth\n";
+                  << "Scenes: quads, quadrics, materials, brdf, brdf_dark, volumes, camera_wide, camera_dof, motion, perlin, mesh, smooth, sofa_dark\n";
         return 1;
     }
 
@@ -279,6 +333,7 @@ int main(int argc, char* argv[]) {
     else if (scene_name == "quadrics") build_quadrics_scene(world_no_bvh, cam);
     else if (scene_name == "materials") build_materials_scene(world_no_bvh, cam);
     else if (scene_name == "brdf") build_brdf_scene(world_no_bvh, cam);
+    else if (scene_name == "brdf_dark") build_brdf_dark_scene(world_no_bvh, cam);
     else if (scene_name == "volumes") build_volumes_scene(world_no_bvh, cam);
     else if (scene_name == "camera_wide") build_camera_scene(world_no_bvh, cam, false);
     else if (scene_name == "camera_dof") build_camera_scene(world_no_bvh, cam, true);
@@ -286,6 +341,7 @@ int main(int argc, char* argv[]) {
     else if (scene_name == "perlin") build_perlin_scene(world_no_bvh, cam);
     else if (scene_name == "mesh") build_mesh_scene(world_no_bvh, cam);
     else if (scene_name == "smooth") build_smooth_scene(world_no_bvh, cam);
+    else if (scene_name == "sofa_dark") build_sofa_dark_scene(world_no_bvh, cam);
     else {
         std::cerr << "Unknown scene: " << scene_name << "\n";
         return 1;
