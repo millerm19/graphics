@@ -1,5 +1,7 @@
 #include "window.h"
 
+#include <time.h>
+
 window::~window() {
     if (texture != 0) {
         glDeleteTextures(1, &texture);
@@ -14,7 +16,6 @@ window::~window() {
 
 bool window::initialize() {
 
-    // Initialize GLFW
     if (!glfwInit()) {
         std::cerr << "Failed to initialize GLFW\n";
         return false;
@@ -30,10 +31,10 @@ bool window::initialize() {
     // Render the camera image
     const pixel_buffer& image = cam.render(world);
 
-    // Create window using image dimensions
+    // create window using image dimensions
     glfw_window = glfwCreateWindow(
-        image.width(),
-        image.height(),
+        1600,
+        900,
         "Ray Tracer",
         nullptr,
         nullptr
@@ -120,20 +121,27 @@ void window::draw_image() {
 
 void window::run() {
 
-    int dir = -1;
-    int vfov = 90;
+    double last_time = glfwGetTime();
+    double elapsed_time = 0.0;
+
+    double radius = 5.0;
+    double angular_speed = 30.0; // degrees per second
 
     while (!glfwWindowShouldClose(glfw_window)) {
 
-        if(vfov < 40) {
-            dir = 1;
-        } else if(vfov > 140) {
-            dir = -1;
-        }
+        double current_time = glfwGetTime();
+        double delta_time = current_time - last_time;
+        last_time = current_time;
 
-        vfov += dir;
+        elapsed_time += delta_time;
 
-        cam.vfov = vfov;
+        double angle = degrees_to_radians(angular_speed * elapsed_time);
+
+        cam.lookat = point3(
+            radius * cos(angle),
+            0,
+            radius * sin(angle)
+        );
 
         const pixel_buffer& image = cam.render(world);
 

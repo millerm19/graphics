@@ -1,6 +1,7 @@
 #ifndef WINDOW_H
 #define WINDOW_H
 
+
 #include "core/camera.h"
 #include <GLFW/glfw3.h>
 #include "objects/hittable_list.h"

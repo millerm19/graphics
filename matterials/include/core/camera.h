@@ -79,7 +79,7 @@ class camera {
             v = cross(w, u);
 
             vec3 viewport_u = viewport_width * u; // vec down viewport horx edge
-            vec3 viewport_v = viewport_height * v; // vec down viewport vert edge
+            vec3 viewport_v = viewport_height * -v; // vec down viewport vert edge
 
             pixel_delta_u = viewport_u / image_width;
             pixel_delta_v = viewport_v / image_height;
