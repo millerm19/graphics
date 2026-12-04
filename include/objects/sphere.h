@@ -3,10 +3,10 @@
 
 #include "objects/hittable.h"
 
-
 class sphere : public hittable {
     public:
-        sphere(const point3& center, float radius, shared_ptr<material> mat) : center(center), radius(std::fmax(0, radius)), mat(mat) {
+        sphere(const point3& center, float radius, shared_ptr<material> mat)
+            : center(center), radius(std::fmax(0, radius)), mat(mat) {
             auto rvec = vec3(this->radius, this->radius, this->radius);
             bbox = aabb(center - rvec, center + rvec);
         }
@@ -15,20 +15,19 @@ class sphere : public hittable {
             vec3 oc = center - r.origin();
             auto a = r.direction().length_squared();
             auto h = dot(r.direction(), oc);
-            auto c = oc.length_squared() - radius*radius;
+            auto c = oc.length_squared() - radius * radius;
 
-            auto discriminant = h*h - a*c;
-            if(discriminant < 0) {
+            auto discriminant = h * h - a * c;
+            if (discriminant < 0) {
                 return false;
             }
 
-            auto sqrtd = std:: sqrt(discriminant);
+            auto sqrtd = std::sqrt(discriminant);
 
-            
             auto root = (h - sqrtd) / a;
-            if(!ray_t.surrounds(root)) {
+            if (!ray_t.surrounds(root)) {
                 root = (h + sqrtd) / a;
-                if(!ray_t.surrounds(root)) {
+                if (!ray_t.surrounds(root)) {
                     return false;
                 }
             }
@@ -38,7 +37,8 @@ class sphere : public hittable {
 
             vec3 outward_normal = (rec.p - center) / radius;
             rec.set_face_normal(r, outward_normal);
-            
+            get_sphere_uv(outward_normal, rec.u, rec.v);
+
             rec.mat = mat;
 
             return true;
@@ -51,7 +51,14 @@ class sphere : public hittable {
         float radius;
         shared_ptr<material> mat;
         aabb bbox;
-};
 
+        static void get_sphere_uv(const point3& p, float& u, float& v) {
+            auto theta = std::acos(-p.y());
+            auto phi = std::atan2(-p.z(), p.x()) + pi;
+
+            u = phi / (2 * pi);
+            v = theta / pi;
+        }
+};
 
 #endif

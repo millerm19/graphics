@@ -3,6 +3,7 @@
 
 #include "objects/hittable.h"
 #include "helper/color.h"
+#include "helper/texture.h"
 #include "core/ray.h"
 #include "core/vec3.h"
 
@@ -10,7 +11,7 @@ class material {
     public:
         virtual ~material() = default;
 
-        virtual color emitted(const point3& p) const {
+        virtual color emitted(float u, float v, const point3& p) const {
             return color(0, 0, 0);
         }
 
@@ -21,18 +22,19 @@ class material {
 
 class lambertian : public material {
     public:
-        lambertian(const color& albedo) : albedo(albedo) {}
+        lambertian(const color& albedo) : tex(make_shared<solid_color>(albedo)) {}
+        lambertian(shared_ptr<texture> tex) : tex(tex) {}
 
         bool scatter(const ray& r_in, const hit_record& rec, color& attenuation, ray& scattered)
         const override {
             auto scatter_direction = rec.normal + random_unit_vector();
             scattered = ray(rec.p, scatter_direction);
-            attenuation = albedo;
+            attenuation = tex->value(rec.u, rec.v, rec.p);
             return true;
         }
 
     private:
-        color albedo;
+        shared_ptr<texture> tex;
 };
 
 class metal : public material {
@@ -89,14 +91,15 @@ class dielectric : public material {
 
 class diffuse_light : public material {
     public:
-        diffuse_light(const color& emit) : emit(emit) {}
+        diffuse_light(shared_ptr<texture> tex) : tex(tex) {}
+        diffuse_light(const color& emit) : tex(make_shared<solid_color>(emit)) {}
 
-        color emitted(const point3& p) const override {
-            return emit;
+        color emitted(float u, float v, const point3& p) const override {
+            return tex->value(u, v, p);
         }
 
     private:
-        color emit;
+        shared_ptr<texture> tex;
 };
 
 #endif
