@@ -4,6 +4,9 @@ cs3360 class repo / intro to computer graphics
 ## sources
 https://raytracing.github.io/books/RayTracingInOneWeekend.html#overview
 
+
+## args
+
 -o, --output: Output filename (default: <scene>.png)
 
 --width: Image width (default: 1080)
