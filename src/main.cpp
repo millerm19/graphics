@@ -6,6 +6,8 @@
 #include <chrono>
 #include <iostream>
 #include <string>
+#include <sstream>
+#include <stdexcept>
 
 #include "core/camera.h"
 #include "objects/hittable_list.h"
@@ -21,7 +23,7 @@
 
 void configure_1080p(camera& cam, int spp = 32, int depth = 16) {
     cam.aspect_ratio = 16.0f / 9.0f;
-    cam.image_width = 1920;
+    cam.image_width = 1080;
     cam.samples_per_pixel = spp;
     cam.max_depth = depth;
 }
@@ -315,16 +317,196 @@ void build_sofa_dark_scene(hittable_list& world, camera& cam) {
     cam.vup = vec3(0, 1, 0);
 }
 
+// Parse a comma-separated vector such as "1.0,2.0,3.0".
+vec3 parse_vec3(const std::string& value) {
+    std::stringstream ss(value);
+    std::string component;
+    float values[3];
+    int count = 0;
+
+    while (std::getline(ss, component, ',') && count < 3) {
+        values[count++] = std::stof(component);
+    }
+
+    if (count != 3 || std::getline(ss, component, ',')) {
+        throw std::invalid_argument(
+            "Expected a vector with three comma-separated values: " + value
+        );
+    }
+
+    return vec3(values[0], values[1], values[2]);
+}
+
+// Accept either a decimal aspect ratio ("1.777") or a ratio ("16:9").
+float parse_aspect_ratio(const std::string& value) {
+    const size_t separator = value.find(':');
+
+    if (separator == std::string::npos) {
+        const float ratio = std::stof(value);
+        if (ratio <= 0.0f)
+            throw std::invalid_argument("Aspect ratio must be greater than zero.");
+        return ratio;
+    }
+
+    const float width = std::stof(value.substr(0, separator));
+    const float height = std::stof(value.substr(separator + 1));
+
+    if (width <= 0.0f || height <= 0.0f)
+        throw std::invalid_argument("Aspect ratio values must be greater than zero.");
+
+    return width / height;
+}
+
+void print_usage(const char* executable) {
+    std::cout
+        << "Usage: " << executable << " <scene> [output.png] [options]\n\n"
+        << "Scenes: quads, quadrics, materials, brdf, brdf_dark, volumes,\n"
+        << "        camera_wide, camera_dof, motion, perlin, mesh, smooth, sofa_dark\n\n"
+        << "Output:\n"
+        << "  -o, --output <file>       Output filename (default: <scene>.png)\n\n"
+        << "Image settings:\n"
+        << "  --width <pixels>          Image width (default: 1080)\n"
+        << "  --aspect <ratio>          Aspect ratio (default: 16:9)\n"
+        << "                            Accepts 16:9, 4:3, 1:1, or 1.777\n"
+        << "  --spp <count>             Samples per pixel (scene default)\n"
+        << "  --depth <count>           Maximum ray depth (scene default)\n\n"
+        << "Camera settings:\n"
+        << "  --vfov <degrees>          Vertical field of view\n"
+        << "  --lookfrom <x,y,z>        Camera position\n"
+        << "  --lookat <x,y,z>          Camera target\n"
+        << "  --vup <x,y,z>             Camera up direction\n"
+        << "  --defocus-angle <value>   Depth-of-field defocus angle\n"
+        << "  --focus-dist <value>      Focus distance\n"
+        << "  --background <r,g,b>      Background color\n"
+        << "  --no-sky-gradient         Disable the sky gradient\n"
+        << "  --sky-gradient            Enable the sky gradient\n\n"
+        << "Other:\n"
+        << "  -b, --benchmark           Run benchmark before final render\n"
+        << "  -h, --help                Show this help message\n\n"
+        << "Examples:\n"
+        << "  " << executable << " quads\n"
+        << "  " << executable << " sofa_dark final.png\n"
+        << "  " << executable << " materials --width 1920 --spp 128\n"
+        << "  " << executable << " camera_dof --aspect 1:1 --vfov 35\n"
+        << "  " << executable << " quads -o test.png --lookfrom 0,3,6 --lookat 0,1,-2\n";
+}
+
 int main(int argc, char* argv[]) {
-    if (argc < 3) {
-        std::cout << "Usage: render.exe <scene> <output.png> [benchmark]\n"
-                  << "Scenes: quads, quadrics, materials, brdf, brdf_dark, volumes, camera_wide, camera_dof, motion, perlin, mesh, smooth, sofa_dark\n";
+    if (argc < 2) {
+        print_usage(argv[0]);
         return 1;
     }
 
-    std::string scene_name = argv[1];
-    std::string output_file = argv[2];
-    bool run_bench = (argc >= 4 && (std::string(argv[3]) == "benchmark" || std::string(argv[3]) == "--benchmark" || std::string(argv[3]) == "1"));
+    std::string scene_name;
+    std::string output_file;
+    bool output_was_set = false;
+    bool run_bench = false;
+
+    // Optional overrides. Unspecified values retain the scene's own settings.
+    int image_width = 1080;
+    float aspect_ratio = 16.0f / 9.0f;
+
+    int samples_per_pixel = -1;
+    int max_depth = -1;
+    float vfov = -1.0f;
+    float defocus_angle = -1.0f;
+    float focus_dist = -1.0f;
+
+    bool lookfrom_was_set = false;
+    bool lookat_was_set = false;
+    bool vup_was_set = false;
+    bool background_was_set = false;
+    bool sky_gradient_was_set = false;
+    bool sky_gradient_value = true;
+
+    vec3 lookfrom;
+    vec3 lookat;
+    vec3 vup;
+    color background;
+
+    try {
+        scene_name = argv[1];
+
+        for (int i = 2; i < argc; ++i) {
+            const std::string arg = argv[i];
+
+            auto require_value = [&](const std::string& option) -> std::string {
+                if (i + 1 >= argc)
+                    throw std::invalid_argument("Missing value for " + option);
+                return argv[++i];
+            };
+
+            if (arg == "-h" || arg == "--help") {
+                print_usage(argv[0]);
+                return 0;
+            } else if (arg == "-b" || arg == "--benchmark" ||
+                       arg == "benchmark" || arg == "1") {
+                run_bench = true;
+            } else if (arg == "-o" || arg == "--output") {
+                output_file = require_value(arg);
+                output_was_set = true;
+            } else if (arg == "--width") {
+                image_width = std::stoi(require_value(arg));
+            } else if (arg == "--aspect") {
+                aspect_ratio = parse_aspect_ratio(require_value(arg));
+            } else if (arg == "--spp") {
+                samples_per_pixel = std::stoi(require_value(arg));
+            } else if (arg == "--depth") {
+                max_depth = std::stoi(require_value(arg));
+            } else if (arg == "--vfov") {
+                vfov = std::stof(require_value(arg));
+            } else if (arg == "--defocus-angle") {
+                defocus_angle = std::stof(require_value(arg));
+            } else if (arg == "--focus-dist") {
+                focus_dist = std::stof(require_value(arg));
+            } else if (arg == "--lookfrom") {
+                lookfrom = parse_vec3(require_value(arg));
+                lookfrom_was_set = true;
+            } else if (arg == "--lookat") {
+                lookat = parse_vec3(require_value(arg));
+                lookat_was_set = true;
+            } else if (arg == "--vup") {
+                vup = parse_vec3(require_value(arg));
+                vup_was_set = true;
+            } else if (arg == "--background") {
+                background = parse_vec3(require_value(arg));
+                background_was_set = true;
+            } else if (arg == "--no-sky-gradient") {
+                sky_gradient_was_set = true;
+                sky_gradient_value = false;
+            } else if (arg == "--sky-gradient") {
+                sky_gradient_was_set = true;
+                sky_gradient_value = true;
+            } else if (!arg.empty() && arg[0] != '-' && !output_was_set) {
+                // Backward-compatible positional output filename.
+                output_file = arg;
+                output_was_set = true;
+            } else {
+                throw std::invalid_argument("Unknown option: " + arg);
+            }
+        }
+
+        if (image_width <= 0)
+            throw std::invalid_argument("Image width must be greater than zero.");
+        if (samples_per_pixel == 0 || samples_per_pixel < -1)
+            throw std::invalid_argument("Samples per pixel must be positive.");
+        if (max_depth == 0 || max_depth < -1)
+            throw std::invalid_argument("Maximum depth must be positive.");
+        if (vfov == 0.0f || vfov < -1.0f)
+            throw std::invalid_argument("Vertical field of view must be positive.");
+        if (defocus_angle != -1.0f && defocus_angle < 0.0f)
+            throw std::invalid_argument("Defocus angle cannot be negative.");
+        if (focus_dist == 0.0f || focus_dist < -1.0f)
+            throw std::invalid_argument("Focus distance must be positive.");
+
+    } catch (const std::exception& e) {
+        std::cerr << "Argument error: " << e.what() << "\n\n";
+        print_usage(argv[0]);
+        return 1;
+    }
+
+    if (!output_was_set)
+        output_file = scene_name + ".png";
 
     hittable_list world_no_bvh;
     camera cam;
@@ -347,6 +529,30 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    // Apply global image defaults and any explicit command-line overrides
+    // after scene setup, so the CLI takes precedence over scene settings.
+    cam.image_width = image_width;
+    cam.aspect_ratio = aspect_ratio;
+
+    if (samples_per_pixel > 0)
+        cam.samples_per_pixel = samples_per_pixel;
+    if (max_depth > 0)
+        cam.max_depth = max_depth;
+    if (vfov > 0.0f)
+        cam.vfov = vfov;
+    if (defocus_angle >= 0.0f)
+        cam.defocus_angle = defocus_angle;
+    if (focus_dist > 0.0f)
+        cam.focus_dist = focus_dist;
+
+    if (lookfrom_was_set) cam.lookfrom = lookfrom;
+    if (lookat_was_set) cam.lookat = lookat;
+    if (vup_was_set) cam.vup = vup;
+    if (background_was_set) cam.background = background;
+
+    if (sky_gradient_was_set)
+        cam.use_sky_gradient = sky_gradient_value;
+
     hittable_list world_bvh = hittable_list(make_shared<bvh_node>(world_no_bvh));
 
     if (run_bench) {
@@ -358,7 +564,10 @@ int main(int argc, char* argv[]) {
             std::chrono::duration<double> dt = t1 - t0;
             std::cout << label << ": " << dt.count() << "s\n";
         };
-        std::cout << "=== Benchmark (" << scene_name << ", " << cam.image_width << "w, " << cam.samples_per_pixel << " spp) ===\n";
+
+        std::cout << "=== Benchmark (" << scene_name << ", "
+             << cam.image_width << "w, "
+                  << cam.samples_per_pixel << " spp) ===\n";
         bench("BVH + Parallel     ", world_bvh, true);
         bench("BVH + Single-thread", world_bvh, false);
         bench("No BVH + Parallel  ", world_no_bvh, true);
@@ -369,7 +578,12 @@ int main(int argc, char* argv[]) {
     pixel_buffer buffer = cam.render(world_bvh);
     auto end = std::chrono::high_resolution_clock::now();
     std::chrono::duration<double> elapsed = end - start;
-    std::cout << "Rendered '" << scene_name << "' to " << output_file << " in " << elapsed.count() << "s\n";
+
+    std::cout << "Rendered '" << scene_name << "' to " << output_file
+              << " (" << cam.image_width << "x"
+              << static_cast<int>(cam.image_width / cam.aspect_ratio)
+              << ", " << cam.samples_per_pixel << " spp) in "
+              << elapsed.count() << "s\n";
 
     buffer.save_to_image(output_file.c_str());
     return 0;
